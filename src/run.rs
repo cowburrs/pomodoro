@@ -1,5 +1,6 @@
 use crate::structs::RunArgs;
 use chrono::{NaiveDate, NaiveTime, Timelike};
+use n0_error::{Result, StdResultExt};
 use notify_rust::Notification;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -153,7 +154,7 @@ fn print_bar_percent(percentage: f32) {
     print!(" {}%", (percentage * 100.0).round());
     print!("\r\n")
 }
-fn write_log(log: Log) -> Result {
+fn write_log(log: Log) -> Result<()> {
     // TODO: Rewrite this so it doesnt just rewrite the entire fucking file
     // again and waste a bunch of disk usage
     use directories::BaseDirs;
@@ -163,7 +164,7 @@ fn write_log(log: Log) -> Result {
         let target = dir.data_local_dir().join("pomotimer/pomodoro_log.json");
 
         let json = fs::read_to_string(&target).unwrap_or("[]".to_string());
-        let mut todos = from_str::<Vec<Log>>(&json)?;
+        let mut todos = from_str::<Vec<Log>>(&json).anyerr()?;
         todos.push(log);
         fs::write(
             dir.data_local_dir().join("pomotimer/pomodoro_log.json"),
@@ -199,7 +200,7 @@ fn pomo_activity(
         .details_url("https://github.com/charatwukki/Pomotimer")
         .state(format!("Doing {}", name))
         .state_url("https://example.com/state") // TODO: create documentation for state. like i
-                                                // could have documentaiton for stuydy vs rest
+        // could have documentaiton for stuydy vs rest
         .activity_type(ActivityType::Competing)
         .status_display_type(StatusDisplayType::Name)
         .timestamps(
