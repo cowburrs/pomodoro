@@ -1,5 +1,6 @@
 use crate::structs::RunArgs;
 use chrono::{NaiveDate, NaiveTime, Timelike};
+use crossterm::event::KeyEvent;
 use n0_error::{Result, StdResultExt};
 use notify_rust::Notification;
 use serde::{Deserialize, Serialize};
@@ -45,6 +46,21 @@ fn send_notification(summary: &str, body: &str) {
         .show()
         .expect("failed to send notification");
 }
+fn ctrlcexit() {
+    use crossterm::event::{Event, KeyCode, KeyModifiers};
+    use crossterm::{cursor, event, execute, terminal};
+    use std::io::stdout;
+    use std::time::Instant;
+    execute!(
+        stdout(),
+        cursor::MoveUp(2),
+        terminal::Clear(terminal::ClearType::FromCursorDown),
+    )
+    .unwrap();
+    terminal::disable_raw_mode().unwrap();
+    eprintln!("warning: Session not saved. Use 'q' to quit instead of Ctrl+C.");
+    std::process::exit(1);
+}
 fn timer(secs: Duration, name: &str) {
     use crossterm::event::{Event, KeyCode, KeyModifiers};
     use crossterm::{cursor, event, execute, terminal};
@@ -87,16 +103,28 @@ fn timer(secs: Duration, name: &str) {
                         .unwrap();
                         break;
                     }
-                    KeyCode::Char('c') if key_event.modifiers.contains(KeyModifiers::CONTROL) => {
+                    KeyCode::Char('p') => {
                         execute!(
                             stdout(),
                             cursor::MoveUp(2),
                             terminal::Clear(terminal::ClearType::FromCursorDown),
                         )
-                        .unwrap();
-                        terminal::disable_raw_mode().unwrap();
-                        eprintln!("warning: Session not saved. Use 'q' to quit instead of Ctrl+C.");
-                        std::process::exit(1);
+                        .ok();
+                        println!("info: press any button to unpause.\n");
+                        execute!(stdout(), cursor::MoveToColumn(0)).ok();
+                        if let Ok(Event::Key(KeyEvent {
+                            code: KeyCode::Char('c'),
+                            modifiers,
+                            ..
+                        })) = event::read()
+                        {
+                            if modifiers.contains(KeyModifiers::CONTROL) {
+                                ctrlcexit();
+                            }
+                        }
+                    }
+                    KeyCode::Char('c') if key_event.modifiers.contains(KeyModifiers::CONTROL) => {
+                        ctrlcexit();
                     }
                     _ => {}
                 }
